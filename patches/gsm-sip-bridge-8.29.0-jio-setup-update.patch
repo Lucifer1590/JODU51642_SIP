@@ -1,0 +1,247 @@
+diff --git a/gsm-sip-bridge/src/ims/agent/mod.rs b/gsm-sip-bridge/src/ims/agent/mod.rs
+index 6d179d3..71d6aca 100644
+--- a/gsm-sip-bridge/src/ims/agent/mod.rs
++++ b/gsm-sip-bridge/src/ims/agent/mod.rs
+@@ -3998,15 +3998,9 @@ impl LoopState {
+         let Some(call_id) = call_in_dialog(req, self.calls.iter()).map(|call| call.call_id.clone())
+         else {
+             if self.origination.as_ref().is_some_and(|o| o.names(req)) {
+-                tracing::info!(
+-                    call_id = %request_call_id,
+-                    "declining UPDATE: it names the outbound call still being set up"
+-                );
+-                respond(
+-                    sink,
+-                    "405 to an UPDATE on a call being set up",
+-                    &unserved_method_response(req, &random_hex(4)),
+-                );
++                if let Some(orig) = self.origination.as_mut() {
++                    orig.answer_update(req, sink, contact, agent, access_network_info);
++                }
+                 return;
+             }
+             tracing::info!(
+@@ -7631,10 +7625,12 @@ mod tests {
+         }
+     }
+ 
+-    /// FR-013: an `UPDATE` on the outbound call still being set up keeps the
+-    /// `405` it always got, with the honest `Allow`.
++    /// An `UPDATE` on the outbound call still being set up is served during
++    /// setup. Jio sends a body-carrying UPDATE after its reliable 183 and
++    /// before the final 200 OK; refusing it 405 made Jio abort the call with
++    /// 487 Request Terminated.
+     #[test]
+-    fn an_update_on_the_outbound_call_being_set_up_keeps_405() {
++    fn an_update_on_the_outbound_call_being_set_up_is_served() {
+         let (control, _server) = origination::tests::control_pair();
+         let (pending, _ctrl_tx) = origination::tests::test_pending("out-1", control);
+         let mut st = LoopState::new();
+@@ -7646,12 +7642,50 @@ mod tests {
+ 
+         let resp = serve_update(&mut st, &req);
+ 
++        assert!(resp.starts_with("SIP/2.0 200 OK\r\n"), "{resp}");
+         assert!(
+-            resp.starts_with("SIP/2.0 405 Method Not Allowed\r\n"),
++            resp.contains("\r\nSession-Expires: 7200;refresher=uac\r\n"),
+             "{resp}"
+         );
+-        assert!(resp.contains(&format!("\r\nAllow: {ALLOW}\r\n")), "{resp}");
+-        assert!(!ALLOW.contains("UPDATE"));
++    }
++
++    /// A body-carrying UPDATE during outbound setup gets an SDP answer, not
++    /// 405 or 488: Jio's UPDATE carries the same media offer as its 183 and
++    /// aborts the INVITE if we do not answer it.
++    #[test]
++    fn an_sdp_update_on_the_outbound_call_being_set_up_gets_an_answer() {
++        let (control, _server) = origination::tests::control_pair();
++        let (pending, _ctrl_tx) = origination::tests::test_pending("out-2", control);
++        let mut st = LoopState::new();
++        st.origination = Some(pending);
++        let body = "v=0\r\n\
++             o=- 1 1 IN IP4 198.51.100.7\r\n\
++             s=-\r\n\
++             c=IN IP4 198.51.100.7\r\n\
++             t=0 0\r\n\
++             m=audio 4000 RTP/AVP 0\r\n\
++             a=rtpmap:0 PCMU/8000\r\n\
++             a=sendrecv\r\n";
++        let mut req = update_request(
++            "our-to-tag",
++            Some("1800;refresher=uac"),
++            true,
++            Some(UPDATE_CONTACT),
++            Some(body),
++        );
++        req.headers.retain(|(k, _)| k != "Call-ID");
++        req.headers
++            .push(("Call-ID".to_string(), "out-2".to_string()));
++
++        let resp = serve_update(&mut st, &req);
++
++        assert!(resp.starts_with("SIP/2.0 200 OK\r\n"), "{resp}");
++        assert!(
++            resp.contains("\r\nContent-Type: application/sdp\r\n"),
++            "{resp}"
++        );
++        assert!(resp.contains("\r\nm=audio "), "{resp}");
++        assert!(resp.contains("a=rtpmap:0 PCMU/8000\r\n"), "{resp}");
+     }
+ 
+     /// FR-008, SC-005: no `UPDATE` on an answered call is answered `405`.
+diff --git a/gsm-sip-bridge/src/ims/agent/origination.rs b/gsm-sip-bridge/src/ims/agent/origination.rs
+index f6278b1..781dffa 100644
+--- a/gsm-sip-bridge/src/ims/agent/origination.rs
++++ b/gsm-sip-bridge/src/ims/agent/origination.rs
+@@ -18,7 +18,10 @@ use crate::ims::body;
+ use crate::ims::carrier_leg::CarrierLeg;
+ use crate::ims::lifecycle::{BridgedCall, CallStage};
+ use crate::ims::sdp;
+-use crate::ims::sip_client::{random_hex, SipRequest, SipResponse};
++use crate::ims::sip_client::{
++    build_488_not_acceptable, build_uas_response_with_headers, random_hex, SipRequest, SipResponse,
++    SipSink,
++};
+ use crate::vowifi::control::{reason, write_msg, ControlMessage};
+ use jiff::Timestamp;
+ use std::net::{IpAddr, TcpStream, UdpSocket};
+@@ -507,14 +510,116 @@ impl PendingOrigination {
+     }
+ 
+     /// Does this carrier request name this attempt's call? Matched by
+-    /// `Call-ID`, like [`matches_response`](Self::matches_response): an
+-    /// `UPDATE` on a call still being set up is refused `405`, not taken for
+-    /// a request on no dialog (specs/167 FR-013).
++    /// `Call-ID`, like [`matches_response`](Self::matches_response).
+     pub(super) fn names(&self, req: &SipRequest) -> bool {
+         req.header("Call-ID")
+             .is_some_and(|id| id.trim() == self.call_id)
+     }
+ 
++    /// Serves an `UPDATE` from the carrier while this call is still being
++    /// set up. Jio sends one carrying an SDP offer after its reliable `183`
++    /// and before the final `200 OK`; refusing that `405` (what this used to
++    /// do) makes the carrier abort the INVITE with `487 Request Terminated`.
++    ///
++    /// An offer is answered with the next version of the SDP this bridge
++    /// offered, accepting the offer's codec, or `488` if it cannot be
++    /// answered. A body-less `UPDATE` is answered `200 OK` as a session
++    /// refresh, like one on an established call. Responses are sent on
++    /// `sink`; the caller only routes requests whose `Call-ID` matches.
++    pub(super) fn answer_update(
++        &mut self,
++        req: &SipRequest,
++        sink: &SipSink,
++        contact: &str,
++        agent: &str,
++        access_network_info: &str,
++    ) -> bool {
++        if !self.names(req) {
++            return false;
++        }
++        let answer_sdp = match super::inbound::invite_body_decision(req, &self.from_tag) {
++            super::inbound::InviteBody::Offerless => None,
++            super::inbound::InviteBody::Offer(text) => {
++                let offer = match sdp::parse_offer(&text) {
++                    Ok(offer) => offer,
++                    Err(e) => {
++                        tracing::info!(call_id = %self.call_id, error = %e, "declining UPDATE during setup: unreadable SDP offer");
++                        let _ = sink.send(&build_488_not_acceptable(req, &self.from_tag, agent));
++                        return true;
++                    }
++                };
++                let Some(chosen) =
++                    sdp::select_codec(&offer, amr_safe::is_available(), self.wideband)
++                else {
++                    tracing::info!(call_id = %self.call_id, "declining UPDATE during setup: no codec common with the offer");
++                    let _ = sink.send(&build_488_not_acceptable(req, &self.from_tag, agent));
++                    return true;
++                };
++                match sdp::build_reanswer(
++                    &self.offer_sdp,
++                    chosen,
++                    &offer,
++                    sdp::MediaDirection::SendRecv,
++                ) {
++                    Ok((answer, answer_chosen)) => {
++                        tracing::info!(
++                            call_id = %self.call_id,
++                            codec = answer_chosen.codec.name(),
++                            payload_type = answer_chosen.payload_type,
++                            remote_rtp = %offer.remote_rtp,
++                            "answering carrier UPDATE during setup with SDP"
++                        );
++                        Some(answer)
++                    }
++                    Err(e) => {
++                        tracing::info!(call_id = %self.call_id, error = %e, "declining UPDATE during setup: cannot build an SDP answer");
++                        let _ = sink.send(&build_488_not_acceptable(req, &self.from_tag, agent));
++                        return true;
++                    }
++                }
++            }
++            super::inbound::InviteBody::Refuse { response, reason } => {
++                tracing::info!(call_id = %self.call_id, reason = %reason, "declining UPDATE during setup: unreadable body");
++                let _ = sink.send(&response);
++                return true;
++            }
++        };
++        let now = Instant::now();
++        let (terms, timer_headers) = match super::reinvite::refresh_terms(req, now) {
++            Ok(terms) => terms,
++            Err(too_small) => {
++                let _ = sink.send(&super::reinvite::build_422_too_small(
++                    req,
++                    &self.from_tag,
++                    &too_small,
++                ));
++                return true;
++            }
++        };
++        let headers = super::reinvite::refresh_answer_headers(access_network_info, &timer_headers);
++        let response = build_uas_response_with_headers(
++            200,
++            "OK",
++            req,
++            Some(&self.from_tag),
++            Some(contact),
++            answer_sdp.as_deref(),
++            &headers,
++        );
++        if let Err(e) = sink.send(&response) {
++            tracing::warn!(call_id = %self.call_id, error = %e, "could not answer the carrier's UPDATE during setup");
++            return true;
++        }
++        self.session_refresh = terms.state;
++        tracing::info!(
++            call_id = %self.call_id,
++            sdp_answer = answer_sdp.is_some(),
++            session_expires = terms.session_expires.as_deref().unwrap_or("none"),
++            "accepted the carrier's UPDATE during call setup"
++        );
++        true
++    }
++
+     /// Tell Agent B this attempt failed. Best-effort; Agent B may already have
+     /// moved on (e.g. it initiated an abandonment).
+     fn fail(&mut self, reason: &str) {
+@@ -1892,6 +1997,8 @@ pub(super) mod tests {
+     ) -> (PendingOrigination, mpsc::Sender<ControlMessage>) {
+         let (ctrl_tx, ctrl_rx) = mpsc::channel();
+         let rtp_socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
++        let local_rtp = rtp_socket.local_addr().unwrap();
++        let offer_sdp = bridged_call_offer(local_rtp.ip(), local_rtp.port(), false);
+         let mut lifecycle = BridgedCall::new(call_id.to_string(), "9000000001".to_string(), None);
+         lifecycle.advance_to(CallStage::Answering);
+         let p = PendingOrigination {
+@@ -1928,7 +2035,7 @@ pub(super) mod tests {
+             abandoned: false,
+             lifecycle,
+             session_refresh: None,
+-            offer_sdp: String::new(),
++            offer_sdp,
+             established_media: None,
+         };
+         (p, ctrl_tx)

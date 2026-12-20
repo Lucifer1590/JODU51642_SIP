@@ -114,6 +114,7 @@ Reference test results:
 | Phone digest REGISTER | `401 Unauthorized` → `200 OK` |
 | Outbound INVITE path | Phone UA `1001` INVITE → Asterisk `from-phone` → `Dial(PJSIP/...@gsmbridge)` → bridge `100 Trying` → `183 Session Progress` |
 | Media negotiation | Active (`PCMU` ↔ `L16` in the test trace) |
+| Setup-time carrier `UPDATE` | Patched bridge answered Jio's `UPDATE` with `200 OK` and SDP answer; final INVITE `200 OK`; call placed and bridged |
 | Self-call test | Calling the SIM's own number returned `484 Address Incomplete` after ~11 s; Jio self-call behavior. Test a third-party number for real calls. |
 | Inbound ring | Requires a registered phone; routes `[from-bridge]` → `PJSIP/1001` |
 | Two-way audio | Requires a physical handset/softphone; signaling/media negotiation is verified, audio path is the user acceptance check |

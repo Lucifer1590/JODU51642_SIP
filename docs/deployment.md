@@ -176,7 +176,10 @@ docker logs --tail 100 gsm-sip-bridge
 mounts `config.toml`, `vpcd.conf`, `container_entry.sh`, `data/`,
 `/var/run/netns` (rshared), `/sys` (ro), `/dev/net/tun`, and the PTY. It starts
 the upstream image with `--privileged --network host --init
---restart=unless-stopped` and `container_entry.sh` as entrypoint.
+--restart=unless-stopped` and `container_entry.sh` as entrypoint. If
+`patched/gsm-sip-bridge` exists beside the script, it is bind-mounted over the
+image binary (the shipped arm64 binary includes the Jio setup-time `UPDATE`
+fix; see [troubleshooting.md](troubleshooting.md)).
 
 Wait for the ePDG tunnel and IMS registration (first attempt can take a few
 seconds; an early `vowifi-usim-bridge` failure before `pcscd` binds is
@@ -237,7 +240,9 @@ Do not change networking, VLAN, firewall, or APN1 settings.
 
 ## 10. Updates
 
-- **Upstream bridge image:** `docker pull ghcr.io/selvakn/gsm-sip-bridge:latest`
+- **Upstream bridge image:** `docker pull ghcr.io/selvakn/gsm-sip-bridge:latest`,
+  keep `deploy/pi/patched/gsm-sip-bridge` in place unless upstream includes
+  the setup-time `UPDATE` fix (see [troubleshooting.md](troubleshooting.md)),
   then rerun `start_container.sh` (graceful stop cleans up the netns).
 - **Asterisk:** update the tarball URL/version in `asterisk/Dockerfile`
   deliberately, rebuild (`docker build -t local/asterisk-pbx:22 asterisk`),

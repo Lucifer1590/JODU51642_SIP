@@ -18,6 +18,15 @@ fi
 
 mkdir -p /var/run/netns "$BASE_DIR/data"
 
+IMAGE="${GSM_IMAGE:-ghcr.io/selvakn/gsm-sip-bridge:latest}"
+
+# Optional patched arm64 binary (Jio setup UPDATE fix; see docs/troubleshooting.md).
+PATCH_MOUNT=()
+PATCHED_BIN="$BASE_DIR/patched/gsm-sip-bridge"
+if [ -f "$PATCHED_BIN" ]; then
+    PATCH_MOUNT=(-v "$PATCHED_BIN:/usr/local/bin/gsm-sip-bridge:ro")
+fi
+
 docker rm -f gsm-sip-bridge >/dev/null 2>&1 || true
 docker run -d --name gsm-sip-bridge \
     --privileged --network host --init --restart=unless-stopped \
@@ -30,5 +39,6 @@ docker run -d --name gsm-sip-bridge \
     -v /var/run/netns:/var/run/netns:rshared \
     -v /sys:/sys:ro \
     -v "$PTY:/dev/ttyODU:rw" \
+    "${PATCH_MOUNT[@]}" \
     --entrypoint /container_entry.sh \
-    ghcr.io/selvakn/gsm-sip-bridge:latest
+    "$IMAGE"

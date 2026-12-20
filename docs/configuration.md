@@ -173,8 +173,10 @@ external_signaling_address=<PI_LAN_IP>
 Dialplan behavior:
 
 - `[from-phone]`:
-  - `_+X.` — strips the leading `+` and jumps to `[outbound]`.
-  - `_XXXXXXXXXX` — 10-digit number: prepends `91` (India country code).
+  - `_+91XXXXXXXXXX` — `+91XXXXXXXXXX` is reduced to the 10-digit national number.
+  - `_+X.` — any other `+...` number: strips the leading `+`.
+  - `_91XXXXXXXXXX` — 12-digit `91...` without `+`: strips `91`.
+  - `_XXXXXXXXXX` — 10-digit number: passes through unchanged.
   - `_X.` — any other dialed digits pass through unchanged.
 - `[outbound]`:
   - `Dial(PJSIP/${EXTEN}@gsmbridge,60)` — send to bridge trunk with 60 s
@@ -216,6 +218,10 @@ Runtime behavior:
 - Runs `ghcr.io/selvakn/gsm-sip-bridge:latest` with `--privileged --network
   host --init --restart=unless-stopped --env-file .env`, mounts, and
   `/container_entry.sh`.
+- If `patched/gsm-sip-bridge` exists, bind-mounts it read-only over
+  `/usr/local/bin/gsm-sip-bridge` (Jio setup-time `UPDATE` fix; see
+  [troubleshooting.md](troubleshooting.md)). Override the image with
+  `GSM_IMAGE` if needed.
 
 `deploy/pi/start_asterisk.sh`:
 

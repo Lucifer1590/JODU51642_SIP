@@ -96,8 +96,10 @@ Requirements: Raspberry Pi 3B+ / 4 / 5 (64-bit), Debian 12/13 or Raspberry Pi OS
 
 - **Inbound calls** to the ODU's SIM number ring extension `1001`.
 - **Outbound calls** from the softphone go through Asterisk → bridge → Jio
-  IMS. Ten-digit Indian mobile numbers are automatically prefixed with `91`;
-  a leading `+` is stripped.
+  IMS. Dialed Indian numbers are normalized to the 10-digit national form
+  (`+91...`, `91...`, and 10-digit input all work). The shipped patched arm64
+  bridge binary also answers Jio's setup-time SDP `UPDATE` so calls survive
+  the callee answering (see [docs/troubleshooting.md](docs/troubleshooting.md)).
 - **SMS over IMS** (send, receive, outbox history) and the web UI at
   `http://<PI_LAN_IP>:8080/`.
 - **Prometheus metrics** at `http://<PI_LAN_IP>:9091/metrics`.
@@ -106,7 +108,8 @@ Requirements: Raspberry Pi 3B+ / 4 / 5 (64-bit), Debian 12/13 or Raspberry Pi OS
 
 | Path | Contents |
 |---|---|
-| `deploy/pi/` | Pi deployment files: AT proxy, container wrappers, systemd unit, XFRM modules, `vpcd` config, config templates. |
+| `deploy/pi/` | Pi deployment files: AT proxy, container wrappers, systemd unit, XFRM modules, `vpcd` config, config templates, and the optional `patched/` arm64 bridge binary. |
+| `patches/` | Source patches applied on top of upstream `gsm-sip-bridge` v8.29.0. |
 | `deploy/pi/asterisk/` | Asterisk Dockerfile, PJSIP config template, dialplan, logger config. |
 | `docs/architecture.md` | Component design, network namespaces, SIM path, ports, call flows. |
 | `docs/deployment.md` | Prerequisites and step-by-step deployment. |

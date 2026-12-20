@@ -143,6 +143,42 @@ check `ip route` and connectivity from the Pi.
 - Check `docker logs asterisk` for `No matching endpoint`, `404`, `488`, or
   AOR issues.
 
+### Outbound call rings, then drops with `487` when the callee answers
+
+Symptoms:
+
+- Softphone places an outbound call; carrier `180 Ringing` / `183 Session
+  Progress` (early media) arrives, then the call is torn down around answer.
+- Bridge log has:
+  `outbound: carrier rejected the call; ... reason=487 Request Terminated`
+  (older captures carry Jio's boilerplate
+  `P - 14018 - invalid SDP offer or answer`, which does not reliably describe
+  the SDP).
+- The phone side receives `487` and may show a generic internal-server error.
+
+Cause: Jio sends an in-dialog `UPDATE` carrying an SDP offer after its
+reliable `183` and before the final `200 OK` (the offer repeats the media
+address/codec in the observed call). Upstream `gsm-sip-bridge` v8.29.0 treats
+an `UPDATE` naming an outbound call still being set up as `405 Method Not
+Allowed`; the carrier then aborts the INVITE with `487`. This is not a DTMF
+problem — telephone-event is still offered.
+
+Fix: [`patches/gsm-sip-bridge-8.29.0-jio-setup-update.patch`](../patches/gsm-sip-bridge-8.29.0-jio-setup-update.patch)
+adds setup-time `UPDATE` handling to `PendingOrigination::answer_update`:
+it answers a body-carrying offer with `200 OK` and an SDP answer (or `488` if
+the offer cannot be answered), and a body-less `UPDATE` as a session refresh.
+The repository ships the cross-compiled arm64 binary at
+`deploy/pi/patched/gsm-sip-bridge`; `start_container.sh` bind-mounts it over
+`/usr/local/bin/gsm-sip-bridge` when present. Verified live on Jio: carrier
+`UPDATE` -> `200 OK` with SDP answer -> final INVITE `200 OK` -> call bridged.
+
+If building from source instead, apply the patch to upstream v8.29.0 and
+compile the `gsm-sip-bridge` binary with `pjsip-linked,amr-linked`; replace
+`deploy/pi/patched/gsm-sip-bridge` and restart the bridge.
+
+To disable the patched binary (temporary test of upstream), move
+`deploy/pi/patched/gsm-sip-bridge` aside and run `start_container.sh` again.
+
 ### Inbound calls do not ring
 
 - The softphone must be registered as `1001`.
