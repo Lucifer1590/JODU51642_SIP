@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/educational-purpose-banner.svg" alt="For educational purposes only" width="100%">
+</p>
+
 # Jio ODU VoIP / SMS Bridge (`JODU51642`)
 
 A self-hosted VoIP gateway for a **Jio AirFiber JODU51642 ODU**: keep the
