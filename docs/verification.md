@@ -140,6 +140,24 @@ The SMS store lives at `/data/store.db` inside the container
 (`deploy/pi/data/` on the host). It contains message history; keep it out of
 git.
 
+## 7a. Optional SMS notification API
+
+```bash
+curl -sS http://127.0.0.1:8090/health
+curl -sS -i -X POST http://127.0.0.1:8090/sms \
+  -H "Content-Type: application/json" \
+  -d '{"to":"<TEST_RECIPIENT>","text":"test"}'
+curl -sS -i -X POST http://127.0.0.1:8090/sms \
+  -H "Authorization: Bearer $SMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"<TEST_RECIPIENT>","text":"test"}'
+```
+
+Reference result: `/health` -> `200`; missing auth -> `401`; authorized ->
+`202` with `{"id": ..., "parts": 1}`; bridge outbox reported
+`send_status: "sent"` and `parts_sent: 1/1`. The bridge and SMS API still
+report healthy while the Asterisk container is stopped.
+
 ## 8. ODU final state
 
 Read-only checks on the ODU confirmed:
