@@ -1,0 +1,76 @@
+name: Package arm64 bridge
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  image:
+    name: Build and push arm64 container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute GHCR image name
+        id: image
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "name=ghcr.io/${owner}/jodu51642-sip-gsm-sip-bridge" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/pi/patched
+          file: deploy/pi/patched/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:8.29.0-jio-update-fix
+            ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
+
+  bundle:
+    name: Build deployment bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create tarball and checksums
+        run: |
+          set -euo pipefail
+          ref="${GITHUB_REF_NAME//\//-}"
+          name="jodu51642-voip-bridge-pi-arm64-${ref}-${GITHUB_SHA::8}"
+          mkdir -p dist
+          tar -C deploy/pi -czf "dist/${name}.tar.gz" .
+          cp patches/gsm-sip-bridge-8.29.0-jio-setup-update.patch "dist/"
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jodu51642-voip-bridge-pi-arm64
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+            dist/gsm-sip-bridge-8.29.0-jio-setup-update.patch
