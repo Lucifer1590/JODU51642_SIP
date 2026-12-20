@@ -1,4 +1,5 @@
 # Local secrets / generated deployment state
+CREDENTIALS.local.md
 .env
 askpass.sh
 ttyODU
