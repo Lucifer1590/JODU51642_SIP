@@ -108,6 +108,13 @@ Requirements: Raspberry Pi 3B+ / 4 / 5 (64-bit), Debian 12/13 or Raspberry Pi OS
   `http://<PI_LAN_IP>:8080/`.
 - **Prometheus metrics** at `http://<PI_LAN_IP>:9091/metrics`.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/bridge-webui-overview.png" alt="Bridge Web UI — Overview" width="48%">
+  <img src="docs/images/bridge-webui-calls.png" alt="Bridge Web UI — Calls" width="48%">
+</p>
+
 ## Optional SMS notification API
 
 The three services are independent: run only the bridge for SMS/web UI
