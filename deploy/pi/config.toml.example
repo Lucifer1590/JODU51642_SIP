@@ -1,0 +1,56 @@
+# gsm-sip-bridge configuration template (PBX-trunk mode).
+# Replace YOUR_* placeholders; .env holds the secrets referenced by env:VAR.
+#
+# The ODU SIM is presented as PC/SC reader "Jio ODU SIM 00 00" by the
+# standalone vowifi-usim-bridge container child, over at_proxy.py's PTY.
+
+[logging]
+level = "info"
+
+# SIP trunk to the Asterisk PBX running on the same host.
+[sip]
+server = "127.0.0.1"
+port = 5060
+username = "gsmbridge"
+password = "env:PBX_TRUNK_PASSWORD"
+transport = "udp"
+local_port = 5062
+display_name = "Jio ODU"
+
+# Request-URI user for inbound mobile calls sent to the PBX.
+[bridge]
+sip_destination = "1001"
+
+# Allow the PBX to place calls out through the Jio line.
+[outbound]
+enabled = true
+
+# No circuit-switched path on this ODU.
+[cs]
+enabled = false
+
+[vowifi]
+enabled = true
+tunnel_engine = "strongswan"
+register_request_uri = "home-domain"
+respond_on_client = true
+sms_delivery_report = true
+
+# The ODU modem is internal (not USB-enumerated), so use PC/SC reader mode.
+[[vowifi.line]]
+pcsc_reader = true
+imsi_override = "YOUR_IMSI"
+imei_override = "YOUR_IMEI"
+msisdn = "YOUR_MSISDN"
+mcc = "405"
+mnc = "856"
+
+[sms]
+enabled = true
+db_path = "/data/store.db"
+
+[webui]
+enabled = true
+listen_addr = "0.0.0.0"
+port = 8080
+password = "env:WEBUI_PASSWORD"

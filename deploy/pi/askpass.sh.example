@@ -1,0 +1,4 @@
+#!/bin/sh
+# Copy to askpass.sh, chmod 700, and replace with the ODU root password.
+# This file is intentionally excluded from git; askpass.sh is in .gitignore.
+echo 'CHANGE_ME_ODU_PASSWORD'

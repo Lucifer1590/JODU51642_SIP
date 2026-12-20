@@ -1,0 +1,29 @@
+# Local secrets / generated deployment state
+.env
+askpass.sh
+ttyODU
+data/
+logs/
+*.log
+*.pid
+
+# Rendered configs (copy from *.example templates)
+deploy/pi/config.toml
+deploy/pi/asterisk/pjsip.conf
+
+# Local backups and extracted artifacts
+backup/
+backups/
+*.tar.gz
+*.tgz
+*.zip
+
+# Editor / OS / Python noise
+__pycache__/
+*.pyc
+*.pyo
+*.bak
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
