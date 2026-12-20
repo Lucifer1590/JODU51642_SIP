@@ -132,8 +132,10 @@ check `ip route` and connectivity from the Pi.
 
 ### Outbound call fails / no audio
 
-- Dialplan handles a leading `+`, 10-digit Indian numbers (auto `91` prefix),
-  and other digit strings unchanged. Check logs for the normalized `${EXTEN}`.
+- Dialplan normalizes `+91XXXXXXXXXX`, `91XXXXXXXXXX`, and 10-digit Indian
+  numbers to the 10-digit national form; other digit strings pass through.
+  Check Asterisk logs for the resulting `${EXTEN}`. A leading `+` in the
+  outbound Request-URI drew a `487` from Jio in testing.
 - Test a third-party number, not the SIM's own number: self-calls can return
   `484 Address Incomplete` from Jio.
 - Check both legs negotiate compatible codecs: Asterisk allows G.722, PCMU,
