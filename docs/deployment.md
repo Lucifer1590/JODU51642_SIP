@@ -208,7 +208,10 @@ See [verification.md](verification.md). Minimum checks:
 
 ## 9. ODU-side changes (optional, reversible)
 
-The reference deployment applied two CML changes and verified device health:
+See [odu-changes.md](odu-changes.md) for the complete record of what was
+changed inside the ODU (exact CML values, commands, on-device backup, and
+rollback). The reference deployment applied two CML changes and verified device
+health:
 
 - **C0 (ACS off):** `Device.ManagementServer.EnableCWMP=0`; URL left at
   `https://0.0.0.0`, `PeriodicInformEnable=0`, `X_SC_CWMP_Status=None`.

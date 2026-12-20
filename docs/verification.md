@@ -145,10 +145,14 @@ Read-only checks on the ODU confirmed:
 
 - `Device.ManagementServer.EnableCWMP=0`; URL `https://0.0.0.0`,
   `PeriodicInformEnable=0`, `X_SC_CWMP_Status=None` — ACS effectively off.
-- APN1 (`jionet`) connected, IPv4+IPv6, on `rmnet_data0`; PS attached,
-  NR5G_SA registered, data internet reachable.
-- APN2 (`ims`, enabled by C1) disconnected and unused by the final Pi VoWiFi
-  design.
+- APN1 (`jionet`) connected, IPv4+IPv6; PS attached, NR5G_SA registered, data
+  internet reachable. The APN1 interface name is assigned dynamically by the
+  ODU (seen as `rmnet_data0` at reconnaissance and `rmnet_data1` on a later
+  reconnect); the active APN/profile is the meaningful state.
+- APN2 (`ims`, enabled by C1) configured as PDP `IPv4v6`, disconnected and
+  not used by the final Pi VoWiFi design. See
+  [odu-changes.md](odu-changes.md) for exact CML values and the on-device
+  backup.
 - No flash partition write, erase, or format during deployment; only CML
   config save for C0/C1.
 - `mtd2` (`efs2`) raw read caveat from reconnaissance: repeated read attempts

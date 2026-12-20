@@ -114,6 +114,7 @@ Requirements: Raspberry Pi 3B+ / 4 / 5 (64-bit), Debian 12/13 or Raspberry Pi OS
 | `docs/verification.md` | Health checks and verified behavior. |
 | `docs/troubleshooting.md` | Known failure modes and fixes. |
 | `docs/odu-reconnaissance.md` | Sanitized ODU hardware/software/network/VoIP findings. |
+| `docs/odu-changes.md` | Every change made inside the ODU (C0/C1 CML values, on-device backup, rollback). |
 | `docs/decisions.md` | Why this design (Pi vs. ODU, `pcsc_reader`, Asterisk vs. FreePBX). |
 | `docs/privacy.md` | Sanitization rules and what is intentionally excluded. |
 | `docs/sources.md` | References and upstream documentation links. |

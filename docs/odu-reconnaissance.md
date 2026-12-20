@@ -141,6 +141,10 @@ Live config files are bind-mounted from `systemrw/data/` into `/etc/data`
 
 ## 6. ACS / TR-069 state and changes
 
+For the complete, authoritative list of changes made inside the ODU (exact
+CML values, on-device backup, verified post-change state, rollback), see
+[odu-changes.md](odu-changes.md).
+
 At reconnaissance:
 
 - `Device.ManagementServer.EnableCWMP=1`
