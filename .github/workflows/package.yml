@@ -76,6 +76,61 @@ jobs:
             ${{ steps.image.outputs.name }}:latest
             ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
 
+  prune-ghcr:
+    name: Prune old GHCR image versions
+    runs-on: ubuntu-latest
+    needs: [image, sms-api]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Keep only the current latest version of each package
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const owner = context.repo.owner;
+            const packages = [
+              "jodu51642-sip-gsm-sip-bridge",
+              "jodu51642-sip-sms-api",
+            ];
+            for (const pkg of packages) {
+              let versions = [];
+              for (let page = 1; ; page++) {
+                try {
+                  const resp = await github.request(
+                    "GET /users/{username}/packages/container/{package_name}/versions",
+                    { username: owner, package_name: pkg, per_page: 100, page }
+                  );
+                  versions.push(...resp.data);
+                  if (resp.data.length < 100) break;
+                } catch (err) {
+                  core.warning(`Could not list ${pkg} versions: ${err.message}`);
+                  break;
+                }
+              }
+              for (const v of versions) {
+                const tags = (v.metadata && v.metadata.container && v.metadata.container.tags) || [];
+                if (tags.includes("latest")) {
+                  core.info(`Keeping ${pkg} version ${v.id} (${tags.join(", ")})`);
+                  continue;
+                }
+                try {
+                  await github.request(
+                    "DELETE /users/{username}/packages/container/{package_name}/versions/{package_version_id}",
+                    {
+                      username: owner,
+                      package_name: pkg,
+                      package_version_id: v.id,
+                    }
+                  );
+                  core.info(`Deleted ${pkg} version ${v.id} (${tags.join(", ") || "untagged"})`);
+                } catch (err) {
+                  core.warning(`Could not delete ${pkg} version ${v.id}: ${err.message}`);
+                }
+              }
+            }
+
   bundle:
     name: Build deployment bundle
     runs-on: ubuntu-latest
