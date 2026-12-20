@@ -104,6 +104,36 @@ Requirements: Raspberry Pi 3B+ / 4 / 5 (64-bit), Debian 12/13 or Raspberry Pi OS
   `http://<PI_LAN_IP>:8080/`.
 - **Prometheus metrics** at `http://<PI_LAN_IP>:9091/metrics`.
 
+## GitHub Actions packages
+
+[`.github/workflows/package.yml`](.github/workflows/package.yml) runs on
+pushes to `main`, `v*` tags, and manual dispatch:
+
+- Builds and pushes the arm64 overlay image
+  `ghcr.io/<github-owner>/jodu51642-sip-gsm-sip-bridge` with tags `latest`,
+  `8.29.0-jio-update-fix`, and `sha-<commit>`.
+- Uploads the `jodu51642-voip-bridge-pi-arm64` Actions artifact containing a
+  tarball of `deploy/pi/` (configs, scripts, and `patched/gsm-sip-bridge`).
+- A `v*` tag also creates a GitHub Release with that tarball, the source
+  patch, and `SHA256SUMS`.
+
+On a 64-bit Raspberry Pi, use the published image with the existing start
+script (the patched binary is already inside the image; the bind mount is
+optional):
+
+```bash
+docker pull ghcr.io/<github-owner>/jodu51642-sip-gsm-sip-bridge:latest
+GSM_IMAGE=ghcr.io/<github-owner>/jodu51642-sip-gsm-sip-bridge:latest ./start_container.sh
+```
+
+For a private repository/package, authenticate first with a GitHub token:
+
+```bash
+echo "$GH_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+```
+
+The image is `linux/arm64` only, matching the Raspberry Pi deployment.
+
 ## Repository layout
 
 | Path | Contents |

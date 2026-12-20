@@ -244,6 +244,9 @@ Do not change networking, VLAN, firewall, or APN1 settings.
   keep `deploy/pi/patched/gsm-sip-bridge` in place unless upstream includes
   the setup-time `UPDATE` fix (see [troubleshooting.md](troubleshooting.md)),
   then rerun `start_container.sh` (graceful stop cleans up the netns).
+- **Prebuilt patched image:** GitHub Actions publishes the arm64 image
+  `ghcr.io/<github-owner>/jodu51642-sip-gsm-sip-bridge:latest`; run the start
+  script with `GSM_IMAGE` set to it. See README "GitHub Actions packages".
 - **Asterisk:** update the tarball URL/version in `asterisk/Dockerfile`
   deliberately, rebuild (`docker build -t local/asterisk-pbx:22 asterisk`),
   restart.
