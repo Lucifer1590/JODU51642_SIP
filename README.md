@@ -104,6 +104,46 @@ Requirements: Raspberry Pi 3B+ / 4 / 5 (64-bit), Debian 12/13 or Raspberry Pi OS
   `http://<PI_LAN_IP>:8080/`.
 - **Prometheus metrics** at `http://<PI_LAN_IP>:9091/metrics`.
 
+## Optional SMS notification API
+
+The three services are independent: run only the bridge for SMS/web UI
+operation, and start Asterisk only when you want SIP phones. The optional
+SMS API is a third container (Python stdlib, no extra dependencies) that talks
+to the bridge's local web UI API; it does not require Asterisk.
+
+Requirements in `.env`: `WEBUI_PASSWORD` (already used by the bridge),
+`SMS_API_KEY` (long random secret), and optionally `SMS_API_DEFAULT_TO`,
+`SMS_API_COUNTRY_CODE`, `SMS_API_PORT`, `BRIDGE_WEBUI_URL`, `BRIDGE_LINE_ID`.
+The bridge config must have `[webui].enabled = true` and `[sms].enabled = true`.
+
+```bash
+# On the Pi, after the bridge container is up
+./start_sms_api.sh
+curl -sS http://127.0.0.1:8090/health
+```
+
+Send an SMS (auth required; `X-API-Key` is also accepted):
+
+```bash
+curl -sS -X POST "http://<PI_LAN_IP>:${SMS_API_PORT:-8090}/sms" \
+  -H "Authorization: Bearer ${SMS_API_KEY}" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"<10-digit-mobile>","text":"Notification from Jio bridge"}'
+```
+
+`to` may be omitted when `SMS_API_DEFAULT_TO` is set. The service forwards the
+bridge's response (`202` with `{"id": ..., "parts": ...}` when queued; errors
+are passed through as JSON). Unauthenticated requests get `401`.
+
+## Logs and first-start password
+
+- `[logging].level = "info"` is the default in `config.toml.example`; use
+  `debug` or `trace` only when needed for troubleshooting (the bridge also
+  accepts `warn`/`error`). Changing the level requires a container restart.
+- On bridge container startup, `container_entry.sh` logs
+  `[entrypoint] Web UI password: <value>` when `WEBUI_PASSWORD` is set, so the
+  first-time Web UI credential is visible in `docker logs gsm-sip-bridge`.
+
 ## GitHub Actions packages
 
 [`.github/workflows/package.yml`](.github/workflows/package.yml) runs on
@@ -112,8 +152,12 @@ pushes to `main`, `v*` tags, and manual dispatch:
 - Builds and pushes the arm64 overlay image
   `ghcr.io/<github-owner>/jodu51642-sip-gsm-sip-bridge` with tags `latest`,
   `8.29.0-jio-update-fix`, and `sha-<commit>`.
+- Builds and pushes the optional SMS API image
+  `ghcr.io/<github-owner>/jodu51642-sip-sms-api` (amd64/arm64, tag `latest`
+  and `sha-<commit>`).
 - Uploads the `jodu51642-voip-bridge-pi-arm64` Actions artifact containing a
-  tarball of `deploy/pi/` (configs, scripts, and `patched/gsm-sip-bridge`).
+  tarball of `deploy/pi/` (configs, scripts, SMS API, and
+  `patched/gsm-sip-bridge`).
 - A `v*` tag also creates a GitHub Release with that tarball, the source
   patch, and `SHA256SUMS`.
 
@@ -138,7 +182,7 @@ The image is `linux/arm64` only, matching the Raspberry Pi deployment.
 
 | Path | Contents |
 |---|---|
-| `deploy/pi/` | Pi deployment files: AT proxy, container wrappers, systemd unit, XFRM modules, `vpcd` config, config templates, and the optional `patched/` arm64 bridge binary. |
+| `deploy/pi/` | Pi deployment files: AT proxy, container wrappers, systemd unit, XFRM modules, `vpcd` config, config templates, optional `patched/` arm64 bridge binary, and `sms-api/`. |
 | `patches/` | Source patches applied on top of upstream `gsm-sip-bridge` v8.29.0. |
 | `deploy/pi/asterisk/` | Asterisk Dockerfile, PJSIP config template, dialplan, logger config. |
 | `docs/architecture.md` | Component design, network namespaces, SIM path, ports, call flows. |

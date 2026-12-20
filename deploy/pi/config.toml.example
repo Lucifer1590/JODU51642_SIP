@@ -4,6 +4,8 @@
 # The ODU SIM is presented as PC/SC reader "Jio ODU SIM 00 00" by the
 # standalone vowifi-usim-bridge container child, over at_proxy.py's PTY.
 
+# Log level: info (default), warn, error, debug or trace.  Debug/trace are
+# verbose; keep info unless you need detailed troubleshooting logs.
 [logging]
 level = "info"
 

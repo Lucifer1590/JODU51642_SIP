@@ -19,6 +19,9 @@ Files:
   `vowifi-usim-bridge` loop and then `gsm-sip-bridge supervise`.
 - `start_container.sh` — starts the `gsm-sip-bridge` Docker container.
 - `start_asterisk.sh` — builds (if needed) and starts the `asterisk` container.
+- `start_sms_api.sh` — starts the optional authenticated SMS API container
+  (`sms-api/`: Python service + Dockerfile); requires `SMS_API_KEY` in `.env`.
+  Run it only if you want HTTP notifications; it does not need Asterisk.
 - `vpcd.conf` — custom PC/SC reader configuration (`Jio ODU SIM`).
 - `xfrm.conf` — kernel modules loaded at boot (`xfrm_user`, `xfrm_interface`).
 - `asterisk/` — Asterisk Dockerfile, PJSIP template, dialplan, logger config.

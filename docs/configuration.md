@@ -27,6 +27,12 @@ Copy `.env.example` to `.env`. Passed into the `gsm-sip-bridge` container with
 | `PBX_TRUNK_PASSWORD` | `config.toml` `[sip] password = "env:PBX_TRUNK_PASSWORD"` | Must match `asterisk/pjsip.conf` `[gsmbridge]` auth password. |
 | `WEBUI_PASSWORD` | `config.toml` `[webui] password = "env:WEBUI_PASSWORD"` | Web UI login password. |
 | `PHONE_PASSWORD` | Documentation/reference only | Set the same value in `asterisk/pjsip.conf` for endpoint/auth `1001`. Asterisk does not read `.env`. |
+| `SMS_API_KEY` | Optional SMS API (`sms-api` container) | Required only to run `start_sms_api.sh`; send as `Authorization: Bearer <key>` or `X-API-Key: <key>`. Must be a long random string. |
+| `SMS_API_PORT` | Optional SMS API | Listen port, default `8090`. |
+| `SMS_API_DEFAULT_TO` | Optional SMS API | Recipient used when a request omits `to`. |
+| `SMS_API_COUNTRY_CODE` | Optional SMS API | Prefix bare 10-digit recipients with `+<code>` (e.g. `91`). |
+| `BRIDGE_WEBUI_URL` | Optional SMS API | Bridge web UI URL, default `http://127.0.0.1:8080`. |
+| `BRIDGE_LINE_ID` | Optional SMS API | IMS line id, default `pcsc0` (see `vowifi-status`). |
 
 Recommended permissions: `chmod 600 .env`.
 
@@ -51,7 +57,10 @@ mode).
 
 ### `[logging]`
 
-- `level = "info"` — container log verbosity.
+- `level = "info"` — container log verbosity (default, streamlined).
+  Set `debug` or `trace` in `config.toml` only when detailed logs are needed;
+  `warn` and `error` reduce output further. `RUST_LOG`, if set in the
+  container environment, overrides this setting.
 
 ### `[sip]`
 

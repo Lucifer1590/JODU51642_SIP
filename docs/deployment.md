@@ -194,6 +194,35 @@ docker logs --tail 200 gsm-sip-bridge
 Expected: container `healthy`; PLMN `405 856`; strongSwan IKE/CHILD SAs in
 netns `ims0`; IMS REGISTER `200 OK`; Agent A `Registered`.
 
+## 7a. Optional SMS notification API
+
+Asterisk is only needed for SIP phones. The bridge plus its built-in web UI
+API can send/receive SMS without it. For an authenticated HTTP notification
+endpoint, start the optional third container after the bridge:
+
+```bash
+cd /opt/gsm-sip-bridge
+# set SMS_API_KEY (and optionally SMS_API_DEFAULT_TO, SMS_API_COUNTRY_CODE) in .env
+./start_sms_api.sh
+docker ps --filter name=sms-api
+curl -sS http://127.0.0.1:8090/health
+```
+
+The API runs in its own container/image and talks to the bridge's local web
+UI API; it does not depend on Asterisk. Example send:
+
+```bash
+curl -sS -X POST "http://<PI_LAN_IP>:${SMS_API_PORT:-8090}/sms" \
+  -H "Authorization: Bearer ${SMS_API_KEY}" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"<10-digit-mobile>","text":"Notification"}'
+```
+
+`to` is optional when `SMS_API_DEFAULT_TO` is set. Use `./start_container.sh`,
+`./start_asterisk.sh`, and `./start_sms_api.sh` independently to run only the
+services you need. On bridge startup the container logs the web UI password
+(`[entrypoint] Web UI password: ...`) when `WEBUI_PASSWORD` is set.
+
 ## 8. Verify end-to-end
 
 See [verification.md](verification.md). Minimum checks:
